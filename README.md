@@ -1,39 +1,21 @@
-# T95 Plus (RK3566) — reversible microSD Linux boot
+# T95 Plus RK3566 — Linux from microSD, stock Android preserved
 
-Goal: use a microSD card as a self-contained Linux system for local development/deployment, while leaving the Android/TV software on the box's internal eMMC untouched. With the card removed, the box should boot its original TV software.
+The target is the **Rockchip RK3566 BOX DEMO V10** variant (8 GB RAM, Android 11, `arm64-v8a`). The goal is to run Linux from a removable microSD for local development/deployment, without removing or modifying Android on internal eMMC. Ideally, removing the card restores normal TV-box startup.
 
-## Important: identify the exact board first
+## Important finding: plug-and-play SD boot is not established
 
-“T95” is a product name used for multiple, incompatible TV boxes. Cortex-A55 + Mali-G52 points to a Rockchip RK3566-family device (often sold as the **T95 Plus**), but does not prove the SoC, board revision, RAM layout, Wi-Fi chip, or bootloader behavior. Do not flash an image or bootloader based on the product name alone. A wrong device tree or bootloader can leave the box unbootable.
+Reports for this model family describe a U-Boot boot order that prefers eMMC; at least one owner needed a serial console and a manual U-Boot command to start Linux from external storage. That is not equivalent to safe automatic SD boot, and the reported process included later eMMC changes that must **not** be copied. Related RK3566 box reports also warn that peripheral support varies (including Ethernet).
 
-The intended safe design is **SD-only**: bootloader and Linux files stay on the card; no installer, firmware updater, or command writes to eMMC/SPI. This repository currently contains no device-specific image or flashing utility. Do not run generic “install to eMMC” instructions.
+So this project does **not** yet provide a boot image or claim that simply inserting a card will boot Linux. A matching kernel/DTB is only part of the problem: the stock boot chain must also select SD without changing internal firmware. Read [the boot research and safety plan](docs/boot-research.md) before attempting anything.
 
-## Collect the board identity (no changes to the box)
+## Non-negotiable safety rules
 
-If Android Debug Bridge (ADB) is available, enable USB debugging and connect from a computer. These are read-only queries:
+- Do not flash or update U-Boot, SPI, or eMMC; do not repartition, wipe, or install Linux to internal storage.
+- Do not run generic TV-box “burning” tools or an eMMC installer.
+- Treat recovery/update buttons and menus as potentially destructive. Do not select update, wipe, factory reset, or install.
+- If a documented, non-destructive SD boot method is not available, stop rather than changing persistent boot settings.
+- If investigating UART, identify the correct pins first, use 3.3 V TTL (not RS-232), and never connect UART VCC.
 
-```sh
-adb devices
-adb shell getprop ro.product.model
-adb shell getprop ro.board.platform
-adb shell getprop ro.hardware
-adb shell cat /proc/device-tree/model
-adb shell cat /proc/cpuinfo
-adb shell cat /proc/meminfo
-```
+## Current status and next step
 
-Also record the exact label on the underside, Android version, RAM/eMMC capacity, whether the microSD slot is present, and (if known) board revision. Do not share serial numbers or Wi-Fi MAC addresses. If ADB is unavailable, photos of the device label and board (only if you are comfortable opening it) can help; do not open a powered device.
-
-## Reversible boot concept
-
-1. Confirm the exact RK3566 board and its SD boot method from board-specific evidence.
-2. Select a Linux image with a matching device tree and kernel support for that board. Validate its published checksum and write it to a spare microSD card using a trusted imaging tool. Image-writing erases the **selected card**; check the target device carefully.
-3. Boot from the card using the documented method for this exact revision. Never accept prompts to install to internal storage, update the bootloader, or repartition eMMC.
-4. Verify Linux can boot and that networking/storage work before using it for deployments. Keep deployment data on the card or external storage and maintain backups.
-5. Shut down Linux cleanly and remove the card. The original Android/TV system should boot from eMMC if the stock bootloader prefers eMMC when no bootable card is present.
-
-That last behavior is not guaranteed for every T95 variant. A card-only Linux setup is reversible only if the stock boot chain supports booting from SD without changing internal boot firmware. Until that is confirmed, do not modify eMMC, SPI flash, recovery partitions, or bootloader settings.
-
-## Current status
-
-No device-specific boot image has been selected or tested yet. The next step is to confirm the exact model/board and bootloader behavior; then this repository can document or build a matching SD image and provide a tested, card-only setup procedure.
+Board family and RAM size are known. Community reports give useful leads, but there is no verified image, DTB, SD boot trigger, network-device support, or Android fallback test for this exact unit. First establish a documented, non-destructive SD boot path. Then select and validate an image/DTB on the card and test peripherals before using the box for deployment. See [docs/boot-research.md](docs/boot-research.md).
